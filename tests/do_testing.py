@@ -1,3 +1,4 @@
+import argparse
 import concurrent
 import configparser
 import logging
@@ -10,10 +11,6 @@ from faker import Faker
 from sqlalchemy import (Column, ForeignKey, Integer, MetaData, String, Table,
                         create_engine, select)
 from tqdm import tqdm
-
-handler = logging.FileHandler("app.log")
-handler.setLevel(logging.INFO)
-logging.getLogger("sqlalchemy").addHandler(handler)
 
 
 def get_engine(db_config, echo=True):
@@ -251,6 +248,13 @@ def main():
         logging.info("Cannot create connection")
         quit()
 
+    parser = argparse.ArgumentParser(
+        prog="ProgramName",
+        description="What the program does",
+        epilog="Text at the bottom of help",
+    )
+    parser.add_argument("-c", "--count")  # option that takes a value
+
     metadata.drop_all(engine)
     metadata.create_all(engine)
 
@@ -259,7 +263,7 @@ def main():
 
     n_users, n_posts, n_likes, n_comments = insert_data(engine, num_inserts)
 
-    return
+    # return
     # time.sleep(2)
 
     paralel_jobs = int(config["settings"]["num_paralel"])
