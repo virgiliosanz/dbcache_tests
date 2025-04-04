@@ -1,7 +1,16 @@
 #!/usr/bin/env python3
 
-from sqlalchemy import (Column, Date, ForeignKey, Integer, MetaData, Numeric,
-                        String, Table, Text)
+from sqlalchemy import (
+    Column,
+    Date,
+    ForeignKey,
+    Integer,
+    MetaData,
+    Numeric,
+    String,
+    Table,
+    Text,
+)
 
 metadata = MetaData()
 

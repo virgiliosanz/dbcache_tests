@@ -5,7 +5,7 @@ from sqlalchemy import Engine, create_engine
 from shop import conf, tables
 
 
-def engine(dbconf: str, echo: bool = True) -> Engine:
+def engine(dbconf: str, echo: bool = False) -> Engine:
     un = conf.dbs[dbconf]["user"]
     pw = conf.dbs[dbconf]["password"]
     host = conf.dbs[dbconf]["host"]

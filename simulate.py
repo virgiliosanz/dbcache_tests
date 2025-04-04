@@ -66,7 +66,7 @@ def command_line() -> argparse.Namespace:
 
 
 if __name__ == "__main__":
-    fh = logging.FileHandler("simulate.log")
+    fh = logging.FileHandler("log.log")
     fh.setLevel(logging.INFO)
     logging.basicConfig(
         encoding="utf-8",
