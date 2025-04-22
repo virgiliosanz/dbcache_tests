@@ -24,6 +24,7 @@ def engine(dbconf: str, echo: bool = False) -> Engine:
                 echo_pool=echo,
                 pool_size=conf.pool_size,
                 max_overflow=conf.max_overflow,
+                isolation_level="AUTOCOMMIT",
             )
 
         except Exception as e:
@@ -39,6 +40,7 @@ def engine(dbconf: str, echo: bool = False) -> Engine:
                 echo_pool=echo,
                 pool_size=conf.pool_size,
                 max_overflow=conf.max_overflow,
+                isolation_level="AUTOCOMMIT",
             )
         except Exception as e:
             logging.error("Error conectando a DB2: ", e)
@@ -54,6 +56,7 @@ def engine(dbconf: str, echo: bool = False) -> Engine:
                 echo_pool=echo,
                 pool_size=conf.pool_size,
                 max_overflow=conf.max_overflow,
+                isolation_level="AUTOCOMMIT",
             )
             # print(eng)
         except Exception as e:
@@ -69,6 +72,7 @@ def engine(dbconf: str, echo: bool = False) -> Engine:
                 echo_pool=echo,
                 pool_size=conf.pool_size,
                 max_overflow=conf.max_overflow,
+                isolation_level="AUTOCOMMIT",
             )
             # print(eng)
         except Exception as e:
@@ -84,6 +88,7 @@ def engine(dbconf: str, echo: bool = False) -> Engine:
                 echo_pool=echo,
                 pool_size=conf.pool_size,
                 max_overflow=conf.max_overflow,
+                isolation_level="AUTOCOMMIT",
             )
             # print(eng)
         except Exception as e:

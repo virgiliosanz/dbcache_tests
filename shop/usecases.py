@@ -2,180 +2,38 @@
 
 import logging
 import random
-import signal
-# import multiprocessing
-import threading
 import time
 from datetime import date
 
 from faker import Faker
-from sqlalchemy import Connection, Engine
-from sqlalchemy.sql import desc, func, insert, select, update
+from sqlalchemy import Engine
+from sqlalchemy.sql import func, select
 from ulid import ULID
 
 from shop import conf
 from shop import tables as T
 
-# Real live simulation:
-# - Many customers navigating the site and viewing listings, filtering, ... and viewing products:
-# - Some customers buying products
-# - Some customers doing reviews
-# - Some users listing orders, shipping orders
-# - Some users adding stock
-# - Some users genrating reports
 
-
-def simulate(engine: Engine, duration: int) -> None:
-
-    _generate_procs(engine, duration)
-
-
-_exit_event = threading.Event()
-
-
-def _signal_handler(signum, frame):
-    signame = signal.Signals(signum).name
-    print(f"{signame} handled")
-    _exit_event.set()
-
-
-def _generate_procs(engine: Engine, duration: int) -> None:
-    procs = {}
-    n = 0
-
-    sigint = signal.signal(signal.SIGINT, _signal_handler)
-
-    procs[n] = threading.Thread(target=_monitor, args=[duration])
-    procs[n].start()
-    n = n + 1
-
-    for _ in range(conf.navigating_procs):
-        procs[n] = threading.Thread(
-            target=_navigate,
-            args=(engine, duration),
-        )
-        procs[n].start()
-        n = n + 1
-
-    for _ in range(conf.buying_procs):
-        procs[n] = threading.Thread(
-            target=_buy,
-            args=(engine, duration),
-        )
-        procs[n].start()
-        n = n + 1
-
-    for _ in range(conf.review_procs):
-        procs[n] = threading.Thread(
-            target=_review,
-            args=(engine, duration),
-        )
-        procs[n].start()
-        n = n + 1
-
-    for _ in range(conf.shipping_procs):
-        procs[n] = threading.Thread(
-            target=_ship,
-            args=(engine, duration),
-        )
-        procs[n].start()
-        n = n + 1
-
-    for _ in range(conf.restocking_procs):
-        procs[n] = threading.Thread(
-            target=_restock,
-            args=(engine, duration),
-        )
-        procs[n].start()
-        n = n + 1
-
-    for _ in range(conf.marketing_procs):
-        procs[n] = threading.Thread(
-            target=_marketing,
-            args=(engine, duration),
-        )
-        procs[n].start()
-        n = n + 1
-
-    for i in range(n):
-        procs[i].join()
-
-    signal.signal(signal.SIGINT, sigint)
-
-
-_stats = {
-    "navigations": 0,
-    "sells": 0,
-    "reviews": 0,
-    "shippings": 0,
-    "restockings": 0,
-    "reports": 0,
-}
-
-
-def _monitor(duration: int) -> None:
-    t_end = time.time() + duration * 60
-    print("")
-    while time.time() < t_end:
-        try:
-            if _exit_event.wait(timeout=2):
-                break
-
-            LINE_FLUSH = "\r\033[K"
-            UP_FRONT_LINE = "\033[F"
-            left = time.strftime("%H:%M:%S", time.gmtime(t_end - time.time()))
-
-            msg = f"{left} seconds left navigations: {_stats['navigations']} sells: {_stats['sells']} reviews: {_stats['reviews']} shippings: {_stats['shippings']} restockings: {_stats['restockings']} reports: {_stats['reports']}"
-            print(UP_FRONT_LINE + LINE_FLUSH + msg)
-        except Exception as err:
-            logging.exception(err)
-
-
-def _query_random_products() -> select:
-    pages = int(conf.num_products / conf.navigating_products_per_page) - 1
-    page = random.randint(0, pages)
-
-    start = page * conf.navigating_products_per_page
-    end = start + conf.navigating_products_per_page
-    query = (
-        select(
-            T.products.c.ProductID,
-            T.products.c.ProductName,
-            T.categories.c.CategoryName,
-            T.products.c.Price,
-        )
-        .select_from(T.products.join(T.categories))
-        .slice(start, end)
-    )
-
-    select_order = random.randint(0, 3)
-    if select_order == 0:
-        query.order_by(T.products.c.Price)
-    elif select_order == 1:
-        query.order_by(T.categories.c.CategoryName)
-    elif select_order == 2:
-        query.order_by(T.products.c.ProductName)
-
-    return query
-
-
-def _navigate(engine: Engine, duration: int) -> None:
+def navigate(engine: Engine, duration: int) -> None:
+    navigations = 0
+    queries = 0
     with engine.connect() as conn:
         t_end = time.time() + duration * 60
         while time.time() < t_end:
             try:
                 s = random.uniform(0, conf.navigating_max_seconds_in_page)
-                if _exit_event.wait(timeout=s):
-                    break
+                time.sleep(s)
 
                 # Rellenaría el selector para el filtro
                 query = select(T.categories)
                 conn.execute(query).fetchall()
+                queries = queries + 1
 
                 # Choose listing by product or a page on the complete list
                 query = _query_random_products()
                 logging.warning(query)
                 products = conn.execute(query)
+                queries = queries + 1
                 if products.rowcount > 0:
                     products = products.fetchall()
                 else:
@@ -191,12 +49,14 @@ def _navigate(engine: Engine, duration: int) -> None:
                         T.products.c.ProductID == product_id
                     )
                     conn.execute(query).fetchone()
+                    queries = queries + 1
 
                     # leemos reviews
                     query = T.reviews.select().where(
                         T.reviews.c.ProductID == product_id
                     )
                     conn.execute(query).fetchone()
+                    queries = queries + 1
 
                     # Leemos stock
                     query = select(
@@ -212,31 +72,39 @@ def _navigate(engine: Engine, duration: int) -> None:
                     )
 
                     conn.execute(query).fetchall()
-                _stats["navigations"] = _stats["navigations"] + 1
+                    queries = queries + 1
+
+                navigations = navigations + 1
+                # _monitor(duration, f"navigations: {navigations} queries: {queries}")
+
             except Exception as err:
                 logging.exception(err)
+    _monitor(duration, f"navigations: {navigations} queries: {queries}")
 
 
-def _buy(engine: Engine, duration: int) -> None:
+def buy(engine: Engine, duration: int) -> None:
+    buys = 0
+    queries = 0
     with engine.connect() as conn:
         customers = conn.execute(
             select(T.customers.c.CustomerID).select_from(T.customers)
         ).fetchall()
+        queries = queries + 1
         stores = conn.execute(
             select(T.stores.c.StoreID).select_from(T.stores)
         ).fetchall()
+        queries = queries + 1
 
         t_end = time.time() + duration * 60
         while time.time() < t_end:
             try:
                 s = random.uniform(0, conf.buying_max_seconds_between)
-                if _exit_event.wait(timeout=s):
-                    break
-                # time.sleep(s)
+                time.sleep(s)
+
                 query = _query_random_products()
                 logging.warning(query)
-                products = conn.execute(query)
-                products = products.fetchall()
+                products = conn.execute(query).fetchall()
+                queries = queries + 1
 
                 # Creamos la orden
                 order_id = str(ULID())
@@ -256,6 +124,7 @@ def _buy(engine: Engine, duration: int) -> None:
                     },
                 )
                 conn.commit()
+                queries = queries + 1
 
                 # ver cuantos articulos vamos a añadir a la compra
                 for _ in range(random.randint(1, conf.buying_max_products_per_sell)):
@@ -276,6 +145,7 @@ def _buy(engine: Engine, duration: int) -> None:
                     )
                     conn.commit()
                     total_amount = total_amount + (quantity * product_price)
+                    queries = queries + 1
 
                     # Actualizamos el stock en la tienda
                     query = (
@@ -288,6 +158,7 @@ def _buy(engine: Engine, duration: int) -> None:
                     )
                     conn.execute(query)
                     conn.commit()
+                    queries = queries + 1
 
                 # Actualizamos el precio total en la compra
                 query = (
@@ -297,28 +168,34 @@ def _buy(engine: Engine, duration: int) -> None:
                 )
                 conn.execute(query)
                 conn.commit()
+                queries = queries + 1
 
-                _stats["sells"] = _stats["sells"] + 1
+                buys = buys + 1
+                # _monitor(duration, f"buys: {buys} queries: {queries}")
             except Exception as err:
                 logging.exception(err)
 
+    _monitor(duration, f"buys: {buys} queries: {queries}")
 
-def _review(engine: Engine, duration: int) -> None:
+
+def review(engine: Engine, duration: int) -> None:
     fake = Faker()
+    reviews = 0
+    queries = 0
     with engine.connect() as conn:
         customers = conn.execute(
             select(T.customers.c.CustomerID).select_from(T.customers)
         ).fetchall()
+        queries = queries + 1
         t_end = time.time() + duration * 60
         while time.time() < t_end:
             try:
                 s = random.uniform(0, conf.review_max_seconds_between)
-                if _exit_event.wait(timeout=s):
-                    break
-                # time.sleep(s)
+                time.sleep(s)
 
                 query = _query_random_products()
                 products = conn.execute(query).fetchall()
+                queries = queries + 1
                 logging.info("doing results: %d query: %s", len(products), query)
                 customer_id = random.choice(customers)._mapping[
                     T.customers.c.CustomerID
@@ -341,29 +218,34 @@ def _review(engine: Engine, duration: int) -> None:
                         },
                     )
                     conn.commit()
-                _stats["reviews"] = _stats["reviews"] + 1
+                    queries = queries + 1
+                reviews = reviews + 1
+                # _monitor(duration, f"reviews: {reviews} queries: {queries}")
             except Exception as err:
                 logging.exception(err)
 
+    _monitor(duration, f"reviews: {reviews} queries: {queries}")
 
-def _ship(engine: Engine, duration: int) -> None:
+
+def ship(engine: Engine, duration: int) -> None:
+    ships = 0
+    queries = 0
     with engine.connect() as conn:
         employees = conn.execute(T.employees.select()).fetchall()
         t_end = time.time() + duration * 60
         while time.time() < t_end:
             try:
                 s = random.uniform(0, conf.shipping_max_seconds_between)
-                if _exit_event.wait(timeout=s):
-                    break
-                # time.sleep(s)
+                time.sleep(s)
                 query = T.orders.select().where(T.orders.c.Status == None)
-                ret = conn.execute(query)
-                # if ret.first() is None:
-                #     # There are no orders to proccess
-                #     logging.debug("There are no orders to proccess")
-                #     continue
-                #
-                orders = conn.execute(query).fetchall()
+                res = conn.execute(query)
+                queries = queries + 1
+
+                if not res.returns_rows:
+                    conn.rollback()
+                    continue
+
+                orders = res.fetchall()
                 for order in orders:
                     order_id = order._mapping[T.orders.c.OrderID]
                     query = (
@@ -373,6 +255,7 @@ def _ship(engine: Engine, duration: int) -> None:
                     )
                     conn.execute(query)
                     conn.commit()
+                    queries = queries + 1
 
                     employee_id = random.choice(employees)[0]
                     query = conn.execute(
@@ -388,24 +271,30 @@ def _ship(engine: Engine, duration: int) -> None:
                         },
                     )
                     conn.commit()
-                _stats["shippings"] = _stats["shippings"] + 1
+                    queries = queries + 1
+
+                ships = ships + 1
+                # _monitor(duration, f"ships: {ships} queries: {queries}")
+
             except Exception as err:
                 logging.exception(err)
+    _monitor(duration, f"ships: {ships} queries: {queries}")
 
 
-def _restock(engine: Engine, duration: int) -> None:
+def restock(engine: Engine, duration: int) -> None:
+    restocks = 0
+    queries = 0
     with engine.connect() as conn:
         t_end = time.time() + duration * 60
         while time.time() < t_end:
             try:
                 s = random.uniform(0, conf.restocking_max_seconds_betwen)
-                if _exit_event.wait(timeout=s):
-                    break
-                # time.sleep(s)
+                time.sleep(s)
                 query = T.product_stores.select().where(
                     T.product_stores.c.Stock < conf.restocking_min_products_per_store
                 )
                 stocks = conn.execute(query).fetchall()
+                queries = queries + 1
                 for stock in stocks:
                     query = (
                         T.product_stores.update()
@@ -423,20 +312,25 @@ def _restock(engine: Engine, duration: int) -> None:
                     )
                     conn.execute(query)
                     conn.commit()
-                _stats["restockings"] = _stats["restockings"] + 1
+                    queries = queries + 1
+
+                restocks = restocks + 1
+                # _monitor(duration, f"restocks: {restocks} queries: {queries}")
             except Exception as err:
                 logging.exception(err)
 
+    _monitor(duration, f"restocks: {restocks} queries: {queries}")
 
-def _marketing(engine: Engine, duration: int) -> None:
+
+def marketing(engine: Engine, duration: int) -> None:
+    reports = 0
+    queries = 0
     with engine.connect() as conn:
         t_end = time.time() + duration * 60
         while time.time() < t_end:
             try:
                 s = random.uniform(0, conf.marketing_max_seconds_betwen)
-                if _exit_event.wait(timeout=s):
-                    break
-                # time.sleep(s)
+                time.sleep(s)
 
                 # Obtener todas las órdenes con los detalles del cliente y el total
                 query = select(
@@ -447,6 +341,7 @@ def _marketing(engine: Engine, duration: int) -> None:
                     T.orders.c.TotalAmount,
                 ).select_from(T.orders.join(T.customers))
                 conn.execute(query).fetchall()
+                queries = queries + 1
 
                 # Obtener todas las revisiones de productos con el nombre del cliente y el producto
                 query = select(
@@ -458,6 +353,7 @@ def _marketing(engine: Engine, duration: int) -> None:
                     T.reviews.c.Comment,
                 ).select_from(T.reviews.join(T.products).join(T.customers))
                 conn.execute(query).fetchall()
+                queries = queries + 1
 
                 # Obtener los productos que tienen más de 20 unidades en stock
                 query = (
@@ -473,6 +369,7 @@ def _marketing(engine: Engine, duration: int) -> None:
                     )
                 )
                 conn.execute(query).fetchall()
+                queries = queries + 1
 
                 # Obtener el total de órdenes por cliente
                 total_orders = func.count(T.orders.c.OrderID).label("TotalOrders")
@@ -491,8 +388,8 @@ def _marketing(engine: Engine, duration: int) -> None:
                     )
                     .having(total_orders > 0)
                 )
-
                 conn.execute(query).fetchall()
+                queries = queries + 1
 
                 # Obtener el total de ingresos por categoría de producto
                 query = (
@@ -506,6 +403,7 @@ def _marketing(engine: Engine, duration: int) -> None:
                     .group_by(T.categories.c.CategoryName)
                 )
                 conn.execute(query).fetchall()
+                queries = queries + 1
 
                 # Subselect: Obtener el producto más caro
                 subquery = select(func.max(T.products.c.Price)).scalar_subquery()
@@ -513,6 +411,7 @@ def _marketing(engine: Engine, duration: int) -> None:
                     T.products.c.Price == subquery
                 )
                 conn.execute(query).fetchall()
+                queries = queries + 1
 
                 # Subselect: Obtener el cliente que más ha gastado en total
                 query = (
@@ -532,6 +431,7 @@ def _marketing(engine: Engine, duration: int) -> None:
                     .limit(1)
                 )
                 conn.execute(query).fetchall()
+                queries = queries + 1
 
                 # Obtener empleados y sus entregas
                 status = random.choice(conf.ship_statuses)
@@ -561,6 +461,51 @@ def _marketing(engine: Engine, duration: int) -> None:
                     .where(T.shipments.c.Status == status)
                 )
                 conn.execute(query).fetchall()
-                _stats["reports"] = _stats["reports"] + 1
+                queries = queries + 1
+                reports = reports + 1
+
+                # _monitor(duration, f"marketing reports: {reports} queries: {queries}")
+
             except Exception as err:
                 logging.exception(err)
+
+    _monitor(duration, f"marketing reports: {reports} queries: {queries}")
+
+
+def _monitor(duration, msg):
+    t_end = time.time() + duration * 60
+    left = time.strftime("%H:%M:%S", time.gmtime(t_end - time.time()))
+    txt = f"{left}: {msg}"
+    print(txt)
+
+    # LINE_FLUSH = "\r\033[K"
+    # UP_FRONT_LINE = "\033[F"
+    # print(UP_FRONT_LINE + LINE_FLUSH + txt)
+
+
+def _query_random_products() -> select:
+    pages = int(conf.num_products / conf.navigating_products_per_page) - 1
+    page = random.randint(0, pages)
+
+    start = page * conf.navigating_products_per_page
+    end = start + conf.navigating_products_per_page
+    query = (
+        select(
+            T.products.c.ProductID,
+            T.products.c.ProductName,
+            T.categories.c.CategoryName,
+            T.products.c.Price,
+        )
+        .select_from(T.products.join(T.categories))
+        .slice(start, end)
+    )
+
+    select_order = random.randint(0, 3)
+    if select_order == 0:
+        query.order_by(T.products.c.Price)
+    elif select_order == 1:
+        query.order_by(T.categories.c.CategoryName)
+    elif select_order == 2:
+        query.order_by(T.products.c.ProductName)
+
+    return query

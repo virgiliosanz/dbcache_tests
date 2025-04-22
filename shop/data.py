@@ -3,12 +3,19 @@
 import random
 
 import faker_commerce
+import redis
 from faker import Faker
 from sqlalchemy import Engine
 from tqdm import tqdm
 from ulid import ULID
 
 from shop import conf, tables
+
+
+def reset_redis() -> None:
+    with redis.Redis(host=conf.redis["host"], port=conf.redis["port"], db=0) as r:
+        r.flushall()
+        r.flushdb()
 
 
 def load_data(engine: Engine) -> None:

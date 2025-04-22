@@ -17,8 +17,10 @@ dependencies = [
     "pymysql>=1.1.1",
     "pysqlite3>=0.5.4",
     "python-ulid>=3.0.0",
+    "redis>=5.2.1",
     "rich>=13.9.4",
     "sqlalchemy>=2.0.37",
+    "supervisor>=4.2.5",
     "tabulate>=0.9.0",
     "tqdm>=4.67.1",
 ]
