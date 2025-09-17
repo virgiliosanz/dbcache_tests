@@ -40,7 +40,7 @@ def engine(dbconf: str, echo: bool = False) -> Engine:
                 echo_pool=echo,
                 pool_size=conf.pool_size,
                 max_overflow=conf.max_overflow,
-                isolation_level="AUTOCOMMIT",
+                isolation_level="CURSOR STABILITY",
             )
         except Exception as e:
             logging.error("Error conectando a DB2: ", e)
@@ -62,7 +62,7 @@ def engine(dbconf: str, echo: bool = False) -> Engine:
         except Exception as e:
             logging.error("Error conectando a M$ SQL Server: ", e)
 
-    elif "postgresql" == dbconf:
+    elif "pgsql" == dbconf:
         dsn = f"postgresql+psycopg2://{un}:{pw}@{host}:{port}/{db}"
         logging.info(f"Conecting to PostgreSQL with {dsn}")
         try:

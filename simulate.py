@@ -81,7 +81,7 @@ def command_line() -> argparse.Namespace:
     parser.add_argument(
         "database",
         type=str,
-        default="postgresql",
+        default="pgsql",
         help="database config to connect. See conf.py",
     )  # option that takes a value
 

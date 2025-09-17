@@ -52,8 +52,11 @@ def navigate(engine: Engine, duration: int) -> None:
                     queries = queries + 1
 
                     # leemos reviews
-                    query = T.reviews.select().where(
-                        T.reviews.c.ProductID == product_id
+                    query = (
+                        T.reviews.select()
+                        .where(T.reviews.c.ProductID == product_id)
+                        .order_by(T.reviews.c.ReviewID.desc())
+                        .limit(conf.review_max_reviews_per_product)
                     )
                     conn.execute(query).fetchone()
                     queries = queries + 1
@@ -214,7 +217,7 @@ def review(engine: Engine, duration: int) -> None:
                             "CustomerID": customer_id,
                             "Rating": random.randint(1, 5),
                             "ReviewDate": date.today(),
-                            "Comment": fake.text(512),
+                            "Comment": fake.text(conf.review_max_comment_size),
                         },
                     )
                     conn.commit()
@@ -332,30 +335,40 @@ def marketing(engine: Engine, duration: int) -> None:
                 s = random.uniform(0, conf.marketing_max_seconds_betwen)
                 time.sleep(s)
 
-                # Obtener todas las órdenes con los detalles del cliente y el total
-                query = select(
-                    T.orders.c.OrderID,
-                    T.customers.c.FirstName,
-                    T.customers.c.LastName,
-                    T.orders.c.OrderDate,
-                    T.orders.c.TotalAmount,
-                ).select_from(T.orders.join(T.customers))
+                # Obtener las ultimas órdenes con los detalles del cliente y el total
+                query = (
+                    select(
+                        T.orders.c.OrderID,
+                        T.customers.c.FirstName,
+                        T.customers.c.LastName,
+                        T.orders.c.OrderDate,
+                        T.orders.c.TotalAmount,
+                    )
+                    .select_from(T.orders.join(T.customers))
+                    .order_by(T.orders.c.OrderID.desc())
+                    .limit(conf.marketing_max_row_per_report)
+                )
                 conn.execute(query).fetchall()
                 queries = queries + 1
 
-                # Obtener todas las revisiones de productos con el nombre del cliente y el producto
-                query = select(
-                    T.reviews.c.ReviewID,
-                    T.products.c.ProductName,
-                    T.customers.c.FirstName,
-                    T.customers.c.LastName,
-                    T.reviews.c.Rating,
-                    T.reviews.c.Comment,
-                ).select_from(T.reviews.join(T.products).join(T.customers))
+                # Obtener las últimas revisiones de productos con el nombre del cliente y el producto
+                query = (
+                    select(
+                        T.reviews.c.ReviewID,
+                        T.products.c.ProductName,
+                        T.customers.c.FirstName,
+                        T.customers.c.LastName,
+                        T.reviews.c.Rating,
+                        T.reviews.c.Comment,
+                    )
+                    .select_from(T.reviews.join(T.products).join(T.customers))
+                    .order_by(T.reviews.c.ReviewID.desc())
+                    .limit(conf.marketing_max_row_per_report)
+                )
                 conn.execute(query).fetchall()
                 queries = queries + 1
 
-                # Obtener los productos que tienen más de 20 unidades en stock
+                # Obtener los productos que tienen más de 'restocking_min_products_per_store' unidades en stock
                 query = (
                     select(
                         T.products.c.ProductName,
@@ -371,7 +384,7 @@ def marketing(engine: Engine, duration: int) -> None:
                 conn.execute(query).fetchall()
                 queries = queries + 1
 
-                # Obtener el total de órdenes por cliente
+                # Obtener el report de los que tienen mayor número de órdenes por cliente
                 total_orders = func.count(T.orders.c.OrderID).label("TotalOrders")
                 query = (
                     select(
@@ -387,6 +400,8 @@ def marketing(engine: Engine, duration: int) -> None:
                         T.customers.c.LastName,
                     )
                     .having(total_orders > 0)
+                    .order_by(total_orders.desc())
+                    .limit(conf.marketing_max_row_per_report)
                 )
                 conn.execute(query).fetchall()
                 queries = queries + 1
@@ -435,13 +450,16 @@ def marketing(engine: Engine, duration: int) -> None:
 
                 # Obtener empleados y sus entregas
                 status = random.choice(conf.ship_statuses)
+                num_products = func.count(T.order_details.c.OrderID).label(
+                    "NumerOfProducts"
+                )
                 query = (
                     select(
                         T.shipments.c.ShipmentID,
                         T.shipments.c.Status,
                         T.shipments.c.TrackingNumber,
                         T.shipments.c.ShippedDate,
-                        func.count(T.order_details.c.OrderID).label("NumerOfProducts"),
+                        num_products,
                         T.orders.c.TotalAmount,
                         T.customers.c.CustomerID,
                         T.employees.c.FirstName,
@@ -458,7 +476,12 @@ def marketing(engine: Engine, duration: int) -> None:
                     .group_by(T.customers.c.CustomerID)
                     .group_by(T.employees.c.Email)
                     .group_by(T.employees.c.FirstName)
+                    .group_by(T.shipments.c.Status)
+                    .group_by(T.shipments.c.TrackingNumber)
+                    .group_by(T.shipments.c.ShippedDate)
                     .where(T.shipments.c.Status == status)
+                    .order_by(num_products.desc())
+                    .limit(conf.marketing_max_row_per_report)
                 )
                 conn.execute(query).fetchall()
                 queries = queries + 1

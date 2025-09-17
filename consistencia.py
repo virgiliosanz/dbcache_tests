@@ -8,7 +8,6 @@ from sqlalchemy import (
     MetaData,
     String,
     Table,
-    create_engine,
     func,
     select,
 )
@@ -22,7 +21,9 @@ class TestGenericDatabase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         # Configura aquí tu motor de base de datos
-        cls.engine = db.engine("postgresql", True)
+        cls.engine = db.engine("pgsql", False)
+        # cls.engine = db.engine("db2", True)
+        # cls.engine = db.engine("mysql", True)
         cls.metadata = MetaData()
 
         # Definición de las tablas
@@ -30,15 +31,15 @@ class TestGenericDatabase(unittest.TestCase):
             "users",
             cls.metadata,
             Column("id", Integer, primary_key=True),
-            Column("name", String, nullable=False),
-            Column("email", String, unique=True, nullable=False),
+            Column("name", String(255), nullable=False),
+            Column("email", String(255), unique=True, nullable=False),
         )
 
         cls.products = Table(
             "products",
             cls.metadata,
             Column("id", Integer, primary_key=True),
-            Column("name", String, nullable=False),
+            Column("name", String(255), nullable=False),
             Column("price", Float, nullable=False),
             Column("stock", Integer, nullable=False),
         )

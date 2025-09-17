@@ -1,41 +1,45 @@
 #!/usr/bin/env python3
 
 # Loading data...
-num_customers = 5000
-num_employees = 10
-num_suppliers = 10
-num_categories = 20
-num_products = 500
+num_customers = 3000
+num_employees = 30
+num_suppliers = 50
+num_categories = 100
+num_products = 400
 max_suppliers_per_product = num_suppliers
 
-num_stores = 4
+num_stores = 3
 max_stores_per_product = num_stores
-max_stock = 100
+max_stock = 200
 
 # Simulations..20.
-navigating_procs = 20  # simulatenous number of customers navigating
-navigating_max_seconds_in_page = 1  # number seconds a user stays in a page
-navigating_max_products_seen = 20  # number of products a user clicks in a list
-navigating_products_per_page = 50
+navigating_procs = 10  # simulatenous number of customers navigating
+navigating_max_seconds_in_page = 0  # number seconds a user stays in a page
+navigating_max_products_seen = 10  # number of products a user clicks in a list
+navigating_products_per_page = 25
 
-buying_procs = 5  # simultaneous number of customers buying
-buying_max_seconds_between = 20  # one sell each X seconds
+buying_procs = 3  # simultaneous number of customers buying
+buying_max_seconds_between = 0  # one sell each X seconds
 buying_max_products_per_sell = 5  # Max number of products per sell and users
-buying_max_per_product = 4
+buying_max_per_product = 6
 
-review_procs = 5  # simultaneous number of customers reviewing products
-review_max_seconds_between = 5  # one review each X seconds
-review_max_products = 3  # max products review per user session
+review_procs = 3  # simultaneous number of customers reviewing products
+review_max_seconds_between = 0  # one review each X seconds
+review_max_products = 2  # max products review per user session
+review_max_reviews_per_product = 10
+review_max_comment_size = 512
 
 shipping_procs = 2  # number of shop employees shipping products
-shipping_max_seconds_between = 20  # Seconds between shipping
+shipping_max_seconds_between = 0  # Seconds between shipping
 
 restocking_procs = 2  # number of shop employees reestocking producs
-restocking_max_seconds_betwen = 20  # Seconds between reestocking
+restocking_max_seconds_betwen = 0  # Seconds between reestocking
 restocking_min_products_per_store = 50
 
-marketing_procs = 4  # Marketing people reporting
-marketing_max_seconds_betwen = 1  # Seconds between reestocking
+marketing_procs = 2  # Marketing people reporting
+marketing_max_seconds_betwen = 0  # Seconds between reporting from marketing.
+marketing_max_row_per_report = 100
+
 
 ship_statuses = ["shipped", "transit", "delivered"]
 
@@ -48,7 +52,7 @@ dbs = {
     "db2": {
         "host": "localhost",
         "port": "50001",
-        # "port : "50000",
+        # "port": "50000",
         "user": "db2inst1",
         "password": "Db.Cache.12345",
         "database": "testdb",
@@ -64,7 +68,7 @@ dbs = {
     "mysql": {
         "host": "localhost",
         "port": "33060",
-        "; port": "3306",
+        # "port": "3306",
         "user": "root",
         "password": "Db.Cache.12345",
         "database": "dbcache",
@@ -77,7 +81,7 @@ dbs = {
         "password": "Db.Cache.12345",
         "database": "FREEPDB1",
     },
-    "postgresql": {
+    "pgsql": {
         "host": "127.0.0.1",
         # "port": "5432",
         "port": "54320",
