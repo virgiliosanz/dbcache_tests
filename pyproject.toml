@@ -15,7 +15,6 @@ dependencies = [
     "psycopg2-binary>=2.9.10",
     "pymssql>=2.3.2",
     "pymysql>=1.1.1",
-    "pysqlite3>=0.5.4",
     "python-ulid>=3.0.0",
     "redis>=5.2.1",
     "rich>=13.9.4",
